@@ -10,7 +10,8 @@
 #  include <sys/syscall.h> /* pull __NR_* definitions */
 #endif
 
-#if defined(__linux__) && defined(__NR_openat2)
+// OHOS applications can receive SIGSYS rather than ENOSYS for openat2.
+#if defined(__linux__) && !defined(__OHOS__) && defined(__NR_openat2)
 #  define HAVE_OPENAT2 1
 #  include <linux/openat2.h>
 #else

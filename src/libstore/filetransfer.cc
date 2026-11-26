@@ -1095,7 +1095,8 @@ struct curlFileTransfer : public FileTransfer
         auto callback = createInterruptCallback([&]() { stopWorkerThread(); });
 #endif
 
-#ifdef __linux__
+        // OHOS seccomp can deliver SIGSYS for unshare(CLONE_FS) instead of returning an error.
+#if defined(__linux__) && !defined(__OHOS__)
         try {
             tryUnshareFilesystem();
         } catch (nix::Error & e) {

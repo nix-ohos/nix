@@ -214,7 +214,7 @@ Goal::Co DerivationBuildingGoal::gaveUpOnSubstitution(bool storeDerivation)
                     for (auto * drvStore : {&worker.evalStore, &worker.store})
                         if (drvStore->isValidPath(depDrvPath))
                             return deepQueryDerivationOutputMap(worker.store, depDrvPath, drvStore);
-                    assert(false);
+                    unreachable();
                 }();
 
                 auto outMapPath = outMap.find(outputName);

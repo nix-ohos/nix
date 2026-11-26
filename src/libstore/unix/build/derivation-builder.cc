@@ -1463,7 +1463,7 @@ SingleDrvOutputs DerivationBuilderImpl::registerOutputs()
                 [&](const DerivationOutput::Deferred &) -> ValidPathInfo {
                     // No derivation should reach that point without having been
                     // rewritten first
-                    assert(false);
+                    unreachable();
                 },
 
                 [&](const DerivationOutput::Impure & doi) {

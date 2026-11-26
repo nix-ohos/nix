@@ -25,10 +25,13 @@ configdata_priv.set_quoted('PACKAGE_VERSION', meson.project_version())
 
 subdir('nix-meson-build-support/default-system-cpu')
 
+# HarmonyOS reports itself as Linux to Meson, but is its own platform.
+nix_system_os = cxx.get_define('__OHOS__') == '1' ? 'ohos' : host_machine.system()
+
 # Used in public header.
 configdata_pub.set_quoted(
   'NIX_LOCAL_SYSTEM',
-  nix_system_cpu + '-' + host_machine.system(),
+  nix_system_cpu + '-' + nix_system_os,
   description : 'This is the system name Nix expects for local running instance of Nix.\n\n' + 'See the "system" setting for additional details',
 )
 

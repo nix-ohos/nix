@@ -73,6 +73,11 @@ static void canonicalisePathMetaData_(
             throw SysError("querying extended attributes of %s", PathFmt(path));
 
         for (auto & eaName : tokenizeString<Strings>(std::string(eaBuf.data(), eaSize), std::string("\000", 1))) {
+#ifdef __OHOS__
+            // Keep the isolation label assigned by the OS to app-private files.
+            if (eaName == "security.isolate")
+                continue;
+#endif
             if (options.ignoredAcls.count(eaName))
                 continue;
             if (lremovexattr(path.c_str(), eaName.c_str()) == -1)

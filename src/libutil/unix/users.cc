@@ -37,6 +37,21 @@ std::filesystem::path getHome()
             // Only use $HOME if doesn't exist or is owned by the current user.
             try {
                 auto st = maybeStat(homeDir->c_str());
+#ifdef __OHOS__
+                // The PC user directory is a per-user HMDFS view with synthetic ownership.
+                if (st && st->st_uid != geteuid() && S_ISDIR(st->st_mode)
+                    && geteuid() != 0 && getuid() == geteuid() && getgid() == getegid()
+                    && access(homeDir->c_str(), R_OK | X_OK) == 0) {
+                    const std::filesystem::path userView = "/storage/Users/currentUser";
+                    std::error_code ec;
+                    const auto resolvedHome = std::filesystem::canonical(*homeDir, ec);
+                    if (!ec && isDirOrInDir(resolvedHome, userView)) {
+                        auto view = maybeStat(userView);
+                        if (view && st->st_dev == view->st_dev && st->st_uid == view->st_uid)
+                            return *homeDir;
+                    }
+                }
+#endif
                 if (st && st->st_uid != geteuid())
                     unownedUserHomeDir.swap(homeDir);
             } catch (SysError & e) {

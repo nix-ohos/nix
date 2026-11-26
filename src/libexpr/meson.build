@@ -58,7 +58,7 @@ bdw_gc_required = get_option('gc').disable_if(
   error_message : 'Building with Boehm GC and ASAN is not supported',
 )
 
-bdw_gc = dependency('bdw-gc', required : bdw_gc_required)
+bdw_gc = dependency('bdw-gc', required : bdw_gc_required, include_type : 'system')
 if bdw_gc.found()
   deps_public += bdw_gc
   foreach funcspec : [

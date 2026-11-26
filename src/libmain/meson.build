@@ -29,6 +29,8 @@ deps_public_maybe_subproject = [
 ]
 subdir('nix-meson-build-support/subprojects')
 
+deps_private += dependency('libcrypto', 'openssl', version : '>= 1.1.1')
+
 pubsetbuf_test = '''
 #include <iostream>
 
