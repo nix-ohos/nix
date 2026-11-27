@@ -12,6 +12,31 @@ namespace nix {
 
 const time_t mtimeStore = 1; /* 1 second into the epoch */
 
+#ifdef __OHOS__
+/* HarmonyOS locks a signed ELF file once it has run: its mode and times can
+   no longer change, though the file can still be replaced. Builds do run
+   their outputs, so on EPERM give the path a fresh copy (a new inode) and try
+   again. */
+template<typename F>
+static void retryOnCopyIfLocked(const std::filesystem::path & path, F && f)
+{
+    try {
+        f();
+    } catch (SysError & e) {
+        if (e.errNo != EPERM)
+            throw;
+        auto tmp = path;
+        tmp += ".nix-unlock";
+        std::filesystem::copy_file(path, tmp, std::filesystem::copy_options::overwrite_existing);
+        std::filesystem::rename(tmp, path);
+        f();
+    }
+}
+#  define CANONICALISE_STEP(path, ...) retryOnCopyIfLocked(path, [&] { __VA_ARGS__; })
+#else
+#  define CANONICALISE_STEP(path, ...) __VA_ARGS__
+#endif
+
 static void canonicaliseTimestampAndPermissions(const std::filesystem::path & path, const PosixStat & st)
 {
     if (!S_ISLNK(st.st_mode)) {
@@ -21,14 +46,15 @@ static void canonicaliseTimestampAndPermissions(const std::filesystem::path & pa
         bool isDir = S_ISDIR(st.st_mode);
         if ((mode != 0444 || isDir) && mode != 0555) {
             mode = (st.st_mode & S_IFMT) | 0444 | (st.st_mode & S_IXUSR || isDir ? 0111 : 0);
-            chmod(path, mode);
+            CANONICALISE_STEP(path, chmod(path, mode));
         }
     }
 
 #ifndef _WIN32 // TODO implement
     if (st.st_mtime != mtimeStore) {
         PosixStat st2 = st;
-        st2.st_mtime = mtimeStore, setWriteTime(path, st2);
+        st2.st_mtime = mtimeStore;
+        CANONICALISE_STEP(path, setWriteTime(path, st2));
     }
 #endif
 }
