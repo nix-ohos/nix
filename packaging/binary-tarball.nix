@@ -11,6 +11,12 @@ let
 
   inherit (stdenv.hostPlatform) system;
 
+  # HarmonyOS has its own installer, and a fresh device has gzip but no xz.
+  isOHOS = stdenv.hostPlatform.isOHOS or false;
+  installer = if isOHOS then ../scripts/install-ohos.sh else ../scripts/install-nix-from-tarball.sh;
+  extension = if isOHOS then "tar.gz" else "tar.xz";
+  compress = if isOHOS then "gzip -9" else "xz --threads=1";
+
   installerClosureInfo = buildPackages.closureInfo {
     rootPaths = [
       nix
@@ -31,7 +37,7 @@ in
 runCommand "nix-binary-tarball-${version}" env ''
   cp ${installerClosureInfo}/registration $TMPDIR/reginfo
   cp ${../scripts/create-darwin-volume.sh} $TMPDIR/create-darwin-volume.sh
-  substitute ${../scripts/install-nix-from-tarball.sh} $TMPDIR/install \
+  substitute ${installer} $TMPDIR/install \
     --subst-var-by nix ${nix} \
     --subst-var-by cacert ${cacert}
 
@@ -76,7 +82,7 @@ runCommand "nix-binary-tarball-${version}" env ''
   chmod +x $TMPDIR/install-freebsd-multi-user.sh
   chmod +x $TMPDIR/install-multi-user
   dir=nix-${version}-${system}
-  fn=$out/$dir.tar.xz
+  fn=$out/$dir.${extension}
   mkdir -p $out/nix-support
   echo "file binary-dist $fn" >> $out/nix-support/hydra-build-products
   # Store mtime is 1 second into the epoch.
@@ -97,5 +103,5 @@ runCommand "nix-binary-tarball-${version}" env ''
     $TMPDIR/install-freebsd-multi-user.sh \
     $TMPDIR/install-multi-user \
     $TMPDIR/reginfo \
-    $(cat ${installerClosureInfo}/store-paths) | xz --threads=1 > $fn
+    $(cat ${installerClosureInfo}/store-paths) | ${compress} > $fn
 ''

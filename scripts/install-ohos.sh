@@ -1,0 +1,154 @@
+#!/bin/sh
+
+# Installs Nix on HarmonyOS, single-user, into the private storage of the
+# terminal app (HiShell), which is the same path on every device. Run it in
+# HiShell, from the unpacked binary tarball.
+
+set -e
+
+umask 0022
+
+dest="/data/storage/el2/base/files/nix"
+self="$(dirname "$0")"
+nix="@nix@"
+cacert="@cacert@"
+
+substituters=
+trustedPublicKeys=
+modifyProfile=1
+
+while [ $# -gt 0 ]; do
+    case $1 in
+        --substituter)
+            substituters="$substituters $2"
+            shift;;
+        --trusted-public-key)
+            trustedPublicKeys="$trustedPublicKeys $2"
+            shift;;
+        --no-modify-profile)
+            modifyProfile=;;
+        *)
+            {
+                echo "install [--substituter URL]... [--trusted-public-key KEY]... [--no-modify-profile]"
+                echo ""
+                echo " --substituter URL:        a binary cache to download packages from"
+                echo " --trusted-public-key KEY: a key whose signatures on cached paths are trusted"
+                echo " --no-modify-profile:      don't make the shell load Nix"
+            } >&2
+            exit 1;;
+    esac
+    shift
+done
+
+if [ "$(uname -s)" != HarmonyOS ]; then
+    echo "$0: this installer is for HarmonyOS" >&2
+    exit 1
+fi
+
+if ! [ -e "$self/.reginfo" ]; then
+    echo "$0: incomplete installer (.reginfo is missing)" >&2
+    exit 1
+fi
+
+if [ -z "$HOME" ]; then
+    echo "$0: \$HOME is not set" >&2
+    exit 1
+fi
+
+# Only the terminal app can write here.
+if ! mkdir -p "$dest/store" "$dest/var/nix" "$dest/etc/nix" 2> /dev/null; then
+    echo "$0: cannot create $dest; run this installer in HiShell" >&2
+    exit 1
+fi
+
+echo "copying Nix to $dest/store..." >&2
+for i in $(cd "$self/store" > /dev/null && echo ./*); do
+    i_tmp="$dest/store/$i.$$"
+    rm -rf "$i_tmp"
+    if ! [ -e "$dest/store/$i" ]; then
+        cp -RPp "$self/store/$i" "$i_tmp"
+        chmod -R a-w "$i_tmp"
+        chmod +w "$i_tmp"
+        mv "$i_tmp" "$dest/store/$i"
+        chmod -w "$dest/store/$i"
+    fi
+done
+
+if ! "$nix/bin/nix-store" --load-db < "$self/.reginfo"; then
+    echo "$0: unable to register valid paths" >&2
+    exit 1
+fi
+
+# The root file system is read-only, /tmp included, and the system points
+# TMPDIR at the home directory, which is on hmdfs (no Unix sockets, odd
+# permissions). Keep temporary and runtime files in the app's storage.
+mkdir -p "$dest/../tmp" "$dest/../run"
+
+conf="$dest/etc/nix/nix.conf"
+if ! [ -e "$conf" ]; then
+    {
+        echo "experimental-features = nix-command flakes"
+        echo "# The system filters the system calls a build sandbox needs."
+        echo "sandbox = false"
+        echo "use-xdg-base-directories = true"
+        if [ -n "$substituters" ]; then
+            echo "substituters =$substituters"
+        fi
+        if [ -n "$trustedPublicKeys" ]; then
+            echo "trusted-public-keys =$trustedPublicKeys"
+        fi
+    } > "$conf"
+fi
+
+# shellcheck source=./nix-profile.sh.in
+. "$nix/etc/profile.d/nix.sh"
+
+if ! "$nix/bin/nix-env" -i "$nix"; then
+    echo "$0: unable to install Nix into your default profile" >&2
+    exit 1
+fi
+if ! "$nix/bin/nix-env" -i "$cacert"; then
+    echo "$0: unable to install the certificate bundle into your default profile" >&2
+    exit 1
+fi
+
+# The shell setup: Nix's own profile script, then what HarmonyOS needs.
+profileScript="$dest/etc/profile.d/nix-ohos.sh"
+mkdir -p "$(dirname "$profileScript")"
+cat > "$profileScript" << EOF
+# Written by the Nix installer for HarmonyOS.
+export TMPDIR="$(cd "$dest/../tmp" && pwd)"
+export XDG_RUNTIME_DIR="$(cd "$dest/../run" && pwd)"
+# HiShell points XDG_CONFIG_HOME at its private storage; ssh logins don't.
+# Use the same configuration for both.
+export XDG_CONFIG_HOME="\$HOME/.config"
+for p in "\$HOME/.local/state/nix/profile" "\$HOME/.nix-profile"; do
+    if [ -e "\$p/etc/profile.d/nix.sh" ]; then . "\$p/etc/profile.d/nix.sh"; break; fi
+done
+EOF
+
+added=
+if [ -n "$modifyProfile" ]; then
+    line="if [ -e '$profileScript' ]; then . '$profileScript'; fi # added by Nix installer"
+    for i in .zshrc .bashrc .profile; do
+        fn="$HOME/$i"
+        if ! grep -q "$profileScript" "$fn" 2> /dev/null; then
+            echo "modifying $fn..." >&2
+            printf '\n%s\n' "$line" >> "$fn"
+        fi
+        added=1
+    done
+fi
+
+cat >&2 << EOF
+
+Installation finished! To ensure that the necessary environment variables
+are set, either open a new HiShell tab or type
+
+  . $profileScript
+
+in your shell.
+EOF
+if [ -z "$added" ]; then
+    echo "Add the line above to your shell's startup file to load Nix there." >&2
+fi
