@@ -25,10 +25,17 @@ static void retryOnCopyIfLocked(const std::filesystem::path & path, F && f)
     } catch (SysError & e) {
         if (e.errNo != EPERM && e.errNo != EACCES)
             throw;
+        /* The parent directory has already been made read-only. */
+        auto parent = path.parent_path();
+        auto parentSt = lstat(parent);
+        namespace fs = std::filesystem;
+        fs::permissions(parent, fs::perms::owner_write, fs::perm_options::add);
         auto tmp = path;
         tmp += ".nix-unlock";
-        std::filesystem::copy_file(path, tmp, std::filesystem::copy_options::overwrite_existing);
-        std::filesystem::rename(tmp, path);
+        fs::copy_file(path, tmp, fs::copy_options::overwrite_existing);
+        fs::rename(tmp, path);
+        chmod(parent, parentSt.st_mode & ~S_IFMT);
+        setWriteTime(parent, parentSt);
         f();
     }
 }
