@@ -43,7 +43,9 @@
         "x86_64-darwin"
         "aarch64-darwin"
       ];
-      systems = linuxSystems ++ darwinSystems;
+      # Needs a nixpkgs with HarmonyOS support.
+      ohosSystems = [ "aarch64-ohos" ];
+      systems = linuxSystems ++ darwinSystems ++ ohosSystems;
 
       crossSystems = [
         "armv6l-unknown-linux-gnueabihf"
@@ -53,6 +55,7 @@
         # "x86_64-unknown-netbsd"
         "x86_64-unknown-freebsd"
         "x86_64-w64-mingw32"
+        "aarch64-unknown-linux-ohos"
       ];
 
       stdenvs = [
@@ -85,7 +88,7 @@
       # load without fetching any development inputs.
       devFlake = inputs.flake-parts.lib.mkFlake { inherit inputs; } {
         imports = [ ./maintainers/flake-module.nix ];
-        systems = lib.subtractLists crossSystems systems;
+        systems = lib.subtractLists (crossSystems ++ ohosSystems) systems;
         perSystem =
           { system, ... }:
           {

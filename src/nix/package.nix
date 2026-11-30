@@ -17,6 +17,9 @@
 
   mimalloc,
 
+  # Only in nixpkgs with HarmonyOS support.
+  ohos ? null,
+
   # Configuration Options
 
   version,
@@ -103,7 +106,11 @@ mkMesonExecutable (finalAttrs: {
   mesonFlags = [
     (lib.mesonEnable "mimalloc" withMimalloc)
     (lib.mesonBool "plugin-c-api" withPluginCApi)
-  ];
+  ]
+  # Must match nix-store's.
+  ++ lib.optional (stdenv.hostPlatform.isOHOS or false) (
+    lib.mesonOption "localstatedir" "${ohos.nixPrefix}/var"
+  );
 
   postInstall = lib.optionalString stdenv.hostPlatform.isStatic ''
     mkdir -p $out/nix-support

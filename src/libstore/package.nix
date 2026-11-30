@@ -37,8 +37,16 @@
 
   withAWS ?
     # Default is this way because there have been issues building this dependency
-    (lib.meta.availableOn stdenv.hostPlatform aws-c-common),
+    (lib.meta.availableOn stdenv.hostPlatform aws-c-common) && !(stdenv.hostPlatform.isOHOS or false),
+
+  # Only in nixpkgs with HarmonyOS support.
+  ohos ? null,
 }:
+
+let
+  isOHOS = stdenv.hostPlatform.isOHOS or false;
+in
+
 
 let
   inherit (lib) fileset;
@@ -95,6 +103,14 @@ mkMesonLibrary (finalAttrs: {
   ]
   ++ lib.optionals withSandboxShell [
     (lib.mesonOption "sandbox-shell" sandboxShell)
+  ]
+  # On HarmonyOS, Nix lives in the terminal app's private storage, the same
+  # path on every device.
+  ++ lib.optionals isOHOS [
+    (lib.mesonOption "store-dir" "${ohos.nixPrefix}/store")
+    (lib.mesonOption "localstatedir" "${ohos.nixPrefix}/var")
+    (lib.mesonOption "log-dir" "${ohos.nixPrefix}/var/log/nix")
+    (lib.mesonOption "sysconfdir" "${ohos.nixPrefix}/etc")
   ];
 
   meta = {
