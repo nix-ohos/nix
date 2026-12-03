@@ -13,8 +13,52 @@
 #endif
 #include "nix/util/signals.hh"
 #include "nix/store/globals.hh"
+#ifdef __OHOS__
+#  include <array>
+#  include <cerrno>
+#  include <fcntl.h>
+#  include <sys/wait.h>
+#  include <unistd.h>
+#  include "nix/util/finally.hh"
+#endif
 
 namespace nix {
+
+#ifdef __OHOS__
+/* Drain any bytes currently buffered on a blocking descriptor without ever
+   blocking, capping total bytes per call so a runaway writer cannot spin the
+   worker loop forever. */
+static void drainFDNonBlocking(
+    Descriptor fd, fun<void(std::string_view)> handleRead, size_t maxBytes = 1024 * 1024)
+{
+    int flags = ::fcntl(fd, F_GETFL, 0);
+    if (flags == -1)
+        return;
+    bool restoreFlags = !(flags & O_NONBLOCK);
+    if (restoreFlags && ::fcntl(fd, F_SETFL, flags | O_NONBLOCK) == -1)
+        return;
+    Finally restore([&]() {
+        if (restoreFlags)
+            ::fcntl(fd, F_SETFL, flags);
+    });
+
+    std::array<char, 4096> buffer;
+    size_t total = 0;
+    while (total < maxBytes) {
+        ssize_t rd = ::read(fd, buffer.data(), buffer.size());
+        if (rd > 0) {
+            handleRead(std::string_view(buffer.data(), rd));
+            total += static_cast<size_t>(rd);
+        } else if (rd == 0) {
+            break;
+        } else if (errno == EINTR) {
+            continue;
+        } else {
+            break;
+        }
+    }
+}
+#endif
 
 Worker::Worker(Store & store, Store & evalStore)
     /* Can't use make_ref, because the constructor is private. */
@@ -193,7 +237,15 @@ size_t Worker::getNrSubstitutions()
 }
 
 void Worker::childStarted(
-    GoalPtr goal, const std::set<MuxablePipePollState::CommChannel> & channels, bool inBuildSlot, bool respectTimeouts)
+    GoalPtr goal,
+    const std::set<MuxablePipePollState::CommChannel> & channels,
+    bool inBuildSlot,
+    bool respectTimeouts
+#ifdef __OHOS__
+    ,
+    std::optional<pid_t> pid
+#endif
+)
 {
     Child child;
     child.goal = goal;
@@ -202,6 +254,9 @@ void Worker::childStarted(
     child.timeStarted = child.lastOutput = steady_time_point::clock::now();
     child.inBuildSlot = inBuildSlot;
     child.respectTimeouts = respectTimeouts;
+#ifdef __OHOS__
+    child.pid = pid;
+#endif
     children.emplace_back(child);
     if (inBuildSlot) {
         switch (goal->jobCategory()) {
@@ -424,6 +479,19 @@ void Worker::waitForInput()
     } else
         lastWokenUp = steady_time_point::min();
 
+#ifdef __OHOS__
+    /* On HarmonyOS a builder's pseudoterminal master can fail to report
+       hang-up/EIO after the builder exits, so wake up periodically while a
+       tracked builder is running to check its state with waitid(WNOWAIT). */
+    for (auto & i : children) {
+        if (i.pid && !i.channels.empty()) {
+            timeout = useTimeout ? std::min(timeout, 1L) : 1L;
+            useTimeout = true;
+            break;
+        }
+    }
+#endif
+
     if (useTimeout)
         vomit("sleeping %d seconds", timeout);
 
@@ -471,17 +539,71 @@ void Worker::waitForInput()
         GoalPtr goal = j->goal.lock();
         assert(goal);
 
+#ifdef __OHOS__
+        bool gotOutput = false;
+        bool gotEOF = false;
+#endif
         state.iterate(
             j->channels,
             [&](Descriptor k, std::string_view data) {
                 printMsg(lvlVomit, "%1%: read %2% bytes", goal->getName(), data.size());
                 j->lastOutput = after;
+#ifdef __OHOS__
+                gotOutput = true;
+#endif
                 goal->handleChildOutput(k, data);
             },
             [&](Descriptor k) {
                 debug("%1%: got EOF", goal->getName());
+#ifdef __OHOS__
+                gotEOF = true;
+#endif
                 goal->handleEOF(k);
             });
+
+#ifdef __OHOS__
+        /* Fallback for HarmonyOS: if the builder process has already exited
+           (checked with WNOWAIT so unprepareBuild()/killChild() still reaps it)
+           but its pty master never reports hang-up, wait a short grace period
+           for remaining output, drain non-blockingly, and treat it as EOF. */
+        if (goal->exitCode == Goal::ecBusy && !gotEOF && j->pid && *j->pid > 0 && !j->channels.empty()) {
+            if (!j->exitedAt) {
+                siginfo_t info = {};
+                if (::waitid(P_PID, static_cast<id_t>(*j->pid), &info, WEXITED | WNOHANG | WNOWAIT) == 0
+                    && info.si_pid == *j->pid) {
+                    debug("%1%: builder PID %2% exited; waiting for log EOF", goal->getName(), *j->pid);
+                    j->exitedAt = after;
+                }
+            }
+            if (j->exitedAt) {
+                constexpr auto exitGracePeriod = std::chrono::seconds(2);
+                constexpr auto maxExitDrainWait = std::chrono::seconds(10);
+                auto quietSince = std::max(*j->exitedAt, j->lastOutput);
+                if ((!gotOutput && after - quietSince >= exitGracePeriod)
+                    || after - *j->exitedAt >= maxExitDrainWait) {
+                    for (auto k : j->channels) {
+                        drainFDNonBlocking(k, [&](std::string_view data) {
+                            printMsg(lvlVomit, "%1%: drained %2% bytes", goal->getName(), data.size());
+                            j->lastOutput = after;
+                            goal->handleChildOutput(k, data);
+                        });
+                    }
+                    debug(
+                        "%1%: builder PID %2% exited without log EOF; treating as EOF",
+                        goal->getName(),
+                        *j->pid);
+                    auto eofFd = *j->channels.begin();
+                    j->channels.clear();
+                    j->pid.reset();
+                    gotEOF = true;
+                    goal->handleEOF(eofFd);
+                }
+            }
+        }
+
+        if (gotEOF)
+            continue;
+#endif
 
         if (goal->exitCode == Goal::ecBusy && 0 != settings.maxSilentTime && j->respectTimeouts
             && after - j->lastOutput >= std::chrono::seconds(settings.maxSilentTime)) {

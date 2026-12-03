@@ -1017,7 +1017,16 @@ Goal::Co DerivationBuildingGoal::buildLocally(
 
     actLock.reset();
 
-    worker.childStarted(shared_from_this(), {builderOut}, true, true);
+    worker.childStarted(
+        shared_from_this(),
+        {builderOut},
+        true,
+        true
+#ifdef __OHOS__
+        ,
+        builder->getChildPid()
+#endif
+    );
 
     started();
 

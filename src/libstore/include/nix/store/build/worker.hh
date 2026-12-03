@@ -13,6 +13,10 @@
 #include <future>
 #include <thread>
 #include <queue>
+#ifdef __OHOS__
+#  include <optional>
+#  include <sys/types.h>
+#endif
 
 namespace nix {
 
@@ -60,6 +64,17 @@ struct Child
      */
     steady_time_point lastOutput;
     steady_time_point timeStarted;
+#ifdef __OHOS__
+    /**
+     * PID of the child process, if tracked as a fallback when its
+     * pseudoterminal master never reports hang-up on HarmonyOS.
+     */
+    std::optional<pid_t> pid;
+    /**
+     * When `pid` was first observed exited via waitid(WNOWAIT).
+     */
+    std::optional<steady_time_point> exitedAt;
+#endif
 };
 
 #ifndef _WIN32 // TODO Enable building on Windows
@@ -323,7 +338,12 @@ public:
         GoalPtr goal,
         const std::set<MuxablePipePollState::CommChannel> & channels,
         bool inBuildSlot,
-        bool respectTimeouts);
+        bool respectTimeouts
+#ifdef __OHOS__
+        ,
+        std::optional<pid_t> pid = std::nullopt
+#endif
+    );
 
     /**
      * Unregisters a running child process.

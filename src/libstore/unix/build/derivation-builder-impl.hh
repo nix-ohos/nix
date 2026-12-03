@@ -386,6 +386,14 @@ public:
 
     bool killChild() override;
 
+#ifdef __OHOS__
+    std::optional<pid_t> getChildPid() override
+    {
+        pid_t p = pid;
+        return p != -1 ? std::optional{p} : std::nullopt;
+    }
+#endif
+
 private:
 
     bool decideWhetherDiskFull();

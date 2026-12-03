@@ -203,6 +203,16 @@ public:
      * killed.
      */
     virtual bool killChild() = 0;
+
+#ifdef __OHOS__
+    /**
+     * Return the running builder process ID, or `std::nullopt` if none.
+     */
+    virtual std::optional<pid_t> getChildPid()
+    {
+        return std::nullopt;
+    }
+#endif
 };
 
 /**
