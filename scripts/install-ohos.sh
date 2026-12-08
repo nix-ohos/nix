@@ -129,12 +129,8 @@ fi
 # shellcheck source=./nix-profile.sh.in
 . "$nix/etc/profile.d/nix.sh"
 
-if ! "$nix/bin/nix-env" --store local -i "$nix"; then
-    echo "$0: unable to install Nix into your default profile" >&2
-    exit 1
-fi
-if ! "$nix/bin/nix-env" --store local -i "$cacert"; then
-    echo "$0: unable to install the certificate bundle into your default profile" >&2
+if ! "$nix/bin/nix-env" --store local -i "$nix" "$cacert"; then
+    echo "$0: unable to install Nix and the certificate bundle into your default profile" >&2
     exit 1
 fi
 
