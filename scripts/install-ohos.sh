@@ -121,7 +121,7 @@ if ! [ -e "$conf" ]; then
     } > "$conf"
 fi
 
-if ! "$nix/bin/nix-store" --load-db < "$self/.reginfo"; then
+if ! "$nix/bin/nix-store" --store local --load-db < "$self/.reginfo"; then
     echo "$0: unable to register valid paths" >&2
     exit 1
 fi
@@ -129,11 +129,11 @@ fi
 # shellcheck source=./nix-profile.sh.in
 . "$nix/etc/profile.d/nix.sh"
 
-if ! "$nix/bin/nix-env" -i "$nix"; then
+if ! "$nix/bin/nix-env" --store local -i "$nix"; then
     echo "$0: unable to install Nix into your default profile" >&2
     exit 1
 fi
-if ! "$nix/bin/nix-env" -i "$cacert"; then
+if ! "$nix/bin/nix-env" --store local -i "$cacert"; then
     echo "$0: unable to install the certificate bundle into your default profile" >&2
     exit 1
 fi
