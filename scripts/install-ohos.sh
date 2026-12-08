@@ -81,16 +81,18 @@ if ! mkdir -p "$dest/store" "$dest/var/nix" "$dest/etc/nix" 2> /dev/null; then
 fi
 
 echo "copying Nix to $dest/store..." >&2
-for i in $(cd "$self/store" > /dev/null && echo ./*); do
-    i_tmp="$dest/store/$i.$$"
-    rm -rf "$i_tmp"
-    if ! [ -e "$dest/store/$i" ]; then
-        cp -RPp "$self/store/$i" "$i_tmp"
-        chmod -R a-w "$i_tmp"
-        chmod +w "$i_tmp"
-        mv "$i_tmp" "$dest/store/$i"
-        chmod -w "$dest/store/$i"
+for path in "$self"/store/*; do
+    target="$dest/store/${path##*/}"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+        continue
     fi
+    staged="$target.$$"
+    rm -rf "$staged"
+    cp -RPp "$path" "$staged"
+    if ! [ -L "$staged" ]; then
+        chmod -R a-w "$staged"
+    fi
+    mv "$staged" "$target"
 done
 
 if ! "$nix/bin/nix-store" --load-db < "$self/.reginfo"; then
