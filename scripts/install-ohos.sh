@@ -144,7 +144,7 @@ export XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR"
 # HiShell points XDG_CONFIG_HOME at its private storage; ssh logins don't.
 # Use the same configuration for both.
 export XDG_CONFIG_HOME="\$HOME/.config"
-for p in "\$HOME/.local/state/nix/profile" "\$HOME/.nix-profile"; do
+for p in "\${NIX_STATE_HOME:-\${XDG_STATE_HOME:-\$HOME/.local/state}/nix}/profile" "\$HOME/.nix-profile"; do
     if [ -e "\$p/etc/profile.d/nix.sh" ]; then . "\$p/etc/profile.d/nix.sh"; break; fi
 done
 EOF
