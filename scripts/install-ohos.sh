@@ -51,10 +51,23 @@ if [ "$(uname -s)" != HarmonyOS ]; then
     exit 1
 fi
 
-if ! [ -e "$self/.reginfo" ]; then
-    echo "$0: incomplete installer (.reginfo is missing)" >&2
+if ! [ -f "$self/.reginfo" ] || ! [ -d "$self/store" ]; then
+    echo "$0: incomplete installer (.reginfo or store is missing)" >&2
     exit 1
 fi
+
+for path in "$nix" "$cacert"; do
+    case $path in
+        "$dest/store/"*) ;;
+        *)
+            echo "$0: $path was built for a different Nix store (expected $dest/store)" >&2
+            exit 1;;
+    esac
+    if ! [ -d "$self/store/${path##*/}" ]; then
+        echo "$0: incomplete installer (store/${path##*/} is missing)" >&2
+        exit 1
+    fi
+done
 
 if [ -z "$HOME" ]; then
     echo "$0: \$HOME is not set" >&2
