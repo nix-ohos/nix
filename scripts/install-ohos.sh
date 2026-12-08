@@ -95,15 +95,15 @@ for path in "$self"/store/*; do
     mv "$staged" "$target"
 done
 
-if ! "$nix/bin/nix-store" --load-db < "$self/.reginfo"; then
-    echo "$0: unable to register valid paths" >&2
-    exit 1
-fi
-
 # The root file system is read-only, /tmp included, and the system points
 # TMPDIR at the home directory, which is on hmdfs (no Unix sockets, odd
 # permissions). Keep temporary and runtime files in the app's storage.
-mkdir -p "$dest/../tmp" "$dest/../run"
+appdir=${dest%/*}
+mkdir -p "$appdir/tmp"
+(umask 0077; mkdir -p "$appdir/run")
+export TMPDIR="$appdir/tmp"
+export XDG_RUNTIME_DIR="$appdir/run"
+export XDG_CONFIG_HOME="$HOME/.config"
 
 conf="$dest/etc/nix/nix.conf"
 if ! [ -e "$conf" ]; then
@@ -119,6 +119,11 @@ if ! [ -e "$conf" ]; then
             echo "trusted-public-keys =$trustedPublicKeys"
         fi
     } > "$conf"
+fi
+
+if ! "$nix/bin/nix-store" --load-db < "$self/.reginfo"; then
+    echo "$0: unable to register valid paths" >&2
+    exit 1
 fi
 
 # shellcheck source=./nix-profile.sh.in
@@ -138,8 +143,8 @@ profileScript="$dest/etc/profile.d/nix-ohos.sh"
 mkdir -p "$(dirname "$profileScript")"
 cat > "$profileScript" << EOF
 # Written by the Nix installer for HarmonyOS.
-export TMPDIR="$(cd "$dest/../tmp" && pwd)"
-export XDG_RUNTIME_DIR="$(cd "$dest/../run" && pwd)"
+export TMPDIR="$TMPDIR"
+export XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR"
 # HiShell points XDG_CONFIG_HOME at its private storage; ssh logins don't.
 # Use the same configuration for both.
 export XDG_CONFIG_HOME="\$HOME/.config"
