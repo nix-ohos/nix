@@ -19,11 +19,17 @@ modifyProfile=1
 
 while [ $# -gt 0 ]; do
     case $1 in
-        --substituter)
-            substituters="$substituters $2"
-            shift;;
-        --trusted-public-key)
-            trustedPublicKeys="$trustedPublicKeys $2"
+        --substituter|--trusted-public-key)
+            case ${2-} in
+                ''|--*)
+                    echo "$0: $1 requires a value" >&2
+                    exit 1;;
+            esac
+            if [ "$1" = --substituter ]; then
+                substituters="$substituters $2"
+            else
+                trustedPublicKeys="$trustedPublicKeys $2"
+            fi
             shift;;
         --no-modify-profile)
             modifyProfile=;;
