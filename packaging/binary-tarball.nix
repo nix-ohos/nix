@@ -16,11 +16,15 @@ let
   installer = if isOHOS then ../scripts/install-ohos.sh else ../scripts/install-nix-from-tarball.sh;
   extension = if isOHOS then "tar.gz" else "tar.xz";
   compress = if isOHOS then "gzip -9" else "xz --threads=1";
+  # The HTML manual needs mdbook (Rust) and a Python stack, which HarmonyOS
+  # would have to build natively; the man pages alone do not.
+  manpages =
+    if isOHOS then nixComponents2.nix-manual-manpages-only else nixComponents2.nix-manual.man;
 
   installerClosureInfo = buildPackages.closureInfo {
     rootPaths = [
       nix
-      nixComponents2.nix-manual.man
+      manpages
       cacert
     ];
   };
@@ -52,7 +56,7 @@ runCommand "nix-binary-tarball-${version}" env ''
     --subst-var-by cacert ${cacert}
   substitute ${../scripts/install-multi-user.sh} $TMPDIR/install-multi-user \
     --subst-var-by nix ${nix} \
-    --subst-var-by nix-manual ${nixComponents2.nix-manual.man} \
+    --subst-var-by nix-manual ${manpages} \
     --subst-var-by cacert ${cacert}
 
   if type -p shellcheck; then
