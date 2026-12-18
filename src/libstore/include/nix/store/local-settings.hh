@@ -589,7 +589,13 @@ public:
 
     Setting<bool> allowNewPrivileges{
         this,
+#ifdef __OHOS__
+        /* HarmonyOS kills a process with NO_NEW_PRIVS instead of running its
+           SIGSEGV handler for a write to an mprotect()ed page. */
+        true,
+#else
         false,
+#endif
         "allow-new-privileges",
         R"(
           (Linux-specific.) By default, builders on Linux cannot acquire new
@@ -601,6 +607,13 @@ public:
           enabling this option. This is impure and usually undesirable, but
           may be useful in certain scenarios (e.g. to spin up containers or
           set up userspace network interfaces in tests).
+
+          On HarmonyOS this defaults to `true`. There, a process with
+          `PR_SET_NO_NEW_PRIVS` set is killed instead of reaching its
+          `SIGSEGV` handler when it writes to a page protected with
+          `mprotect()`, which breaks programs such as the Boehm garbage
+          collector in incremental mode. HarmonyOS apps have no setuid
+          programs to gain privileges from.
         )"};
 #endif
 
