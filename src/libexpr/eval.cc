@@ -97,8 +97,9 @@ const StringData & StringData::make(EvalMemory & mem, std::string_view s)
     if (s.empty())
         return ""_sds;
     auto & res = alloc(mem, s.size());
-    std::memcpy(&res.data_, s.data(), s.size());
-    res.data_[s.size()] = '\0';
+    /* Through data(), see StringData::make(std::pmr::memory_resource &, ...). */
+    std::memcpy(res.data(), s.data(), s.size());
+    res.data()[s.size()] = '\0';
     return res;
 }
 

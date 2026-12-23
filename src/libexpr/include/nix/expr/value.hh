@@ -286,8 +286,11 @@ public:
     {
         auto & res =
             *new (resource.allocate(sizeof(StringData) + s.size() + 1, alignof(StringData))) StringData(s.size());
-        std::memcpy(res.data_, s.data(), s.size());
-        res.data_[s.size()] = '\0';
+        /* Write through data(), not data_: Clang takes `res` to be a complete
+           StringData, folds __builtin_object_size(res.data_, 0) to 0, and a
+           fortified memcpy (as in HarmonyOS's libc) then aborts. */
+        std::memcpy(res.data(), s.data(), s.size());
+        res.data()[s.size()] = '\0';
         return res;
     }
 };
