@@ -13,6 +13,11 @@ self="$(dirname "$0")"
 nix="@nix@"
 cacert="@cacert@"
 
+# The binary cache for HarmonyOS. cache.nixos.org cannot be used: its paths
+# are for /nix/store.
+defaultSubstituter=https://cache.ohnix.fyi
+defaultTrustedPublicKey=nix-ohos-1:jvXgNAPLiho8vDZ5Lrg2LsZ/bBD3hb5v1T+oFYMmG5I=
+
 substituters=
 trustedPublicKeys=
 modifyProfile=1
@@ -37,7 +42,8 @@ while [ $# -gt 0 ]; do
             {
                 echo "install [--substituter URL]... [--trusted-public-key KEY]... [--no-modify-profile]"
                 echo ""
-                echo " --substituter URL:        a binary cache to download packages from"
+                echo " --substituter URL:        a binary cache to download packages from,"
+                echo "                           instead of $defaultSubstituter"
                 echo " --trusted-public-key KEY: a key whose signatures on cached paths are trusted"
                 echo " --no-modify-profile:      don't make the shell load Nix"
             } >&2
@@ -45,6 +51,11 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+if [ -z "$substituters" ]; then
+    substituters=" $defaultSubstituter"
+    trustedPublicKeys=" $defaultTrustedPublicKey$trustedPublicKeys"
+fi
 
 if [ "$(uname -s)" != HarmonyOS ]; then
     echo "$0: this installer is for HarmonyOS" >&2
