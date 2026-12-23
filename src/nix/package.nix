@@ -29,7 +29,12 @@
   # workloads (~10-15% on large evaluations).
   # mimalloc is disabled on FreeBSD due to a crash in nixpkgs 25.11.
   # Once the nixpkgs flake is updated, mimalloc can be enabled again.
-  withMimalloc ? !stdenv.hostPlatform.isWindows && !stdenv.hostPlatform.isFreeBSD,
+  # On HarmonyOS every mimalloc 3.5.3 test crashes at startup (SIGSEGV or
+  # SIGPIPE), so Nix uses the system malloc there.
+  withMimalloc ?
+    !stdenv.hostPlatform.isWindows
+    && !stdenv.hostPlatform.isFreeBSD
+    && !(stdenv.hostPlatform.isOHOS or false),
 
   # Whether to embed the public C API into the `nix` executable so plugins can
   # resolve those symbols without linking Nix libraries directly.
