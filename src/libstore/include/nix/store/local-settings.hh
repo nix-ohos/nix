@@ -360,7 +360,9 @@ public:
 
     Setting<SandboxMode> sandboxMode{
         this,
-#if defined(__linux__) || defined(__FreeBSD__)
+        /* HarmonyOS does not let applications create namespaces: its seccomp
+           policy kills the process with SIGSYS. */
+#if (defined(__linux__) && !defined(__OHOS__)) || defined(__FreeBSD__)
         smEnabled
 #else
         smDisabled
@@ -578,7 +580,14 @@ public:
 #ifdef __linux__
     Setting<bool> filterSyscalls{
         this,
+#ifdef __OHOS__
+        /* Nix is built without libseccomp here. HarmonyOS confines
+           applications with a seccomp policy of its own, and they run as an
+           unprivileged user. */
+        false,
+#else
         true,
+#endif
         "filter-syscalls",
         R"(
           Whether to prevent certain dangerous system calls, such as

@@ -14,6 +14,12 @@ namespace nix {
 bool userNamespacesSupported()
 {
     static auto res = [&]() -> bool {
+#ifdef __OHOS__
+        /* HarmonyOS kills an application that tries to create a namespace
+           with SIGSYS, rather than failing the system call. */
+        debug("namespaces are not available to applications on HarmonyOS");
+        return false;
+#else
         if (!pathExists("/proc/self/ns/user")) {
             debug("'/proc/self/ns/user' does not exist; your kernel was likely built without CONFIG_USER_NS=y");
             return false;
@@ -46,6 +52,7 @@ bool userNamespacesSupported()
         }
 
         return true;
+#endif
     }();
     return res;
 }
@@ -53,6 +60,10 @@ bool userNamespacesSupported()
 bool mountAndPidNamespacesSupported()
 {
     static auto res = [&]() -> bool {
+#ifdef __OHOS__
+        debug("namespaces are not available to applications on HarmonyOS");
+        return false;
+#else
         try {
 
             Pid pid = startProcess(
@@ -83,6 +94,7 @@ bool mountAndPidNamespacesSupported()
         }
 
         return true;
+#endif
     }();
     return res;
 }
