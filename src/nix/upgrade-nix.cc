@@ -33,7 +33,12 @@ struct UpgradeSettings : Config
      */
     Setting<std::string> storePathUrl{
         this,
+#ifdef __OHOS__
+        // Nixpkgs has no Nix for HarmonyOS; each release of the fork lists its own.
+        "https://github.com/nix-ohos/nix/releases/latest/download/fallback-paths.nix",
+#else
         "https://github.com/NixOS/nixpkgs/raw/master/nixos/modules/installer/tools/nix-fallback-paths.nix",
+#endif
         "upgrade-nix-store-path-url",
         R"(
           Used by `nix upgrade-nix`, the URL of the file that contains the
