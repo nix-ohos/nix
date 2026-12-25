@@ -191,7 +191,9 @@ struct CmdUpgradeNix : MixDryRun, StoreCommand
         if (!store->isValidPath(userEnv))
             throw Error("directory %s is not in the Nix store", PathFmt(profileDir));
 
-        return profileDir;
+        /* Install into the profile itself, not into a link to it such as
+           ~/.nix-profile, which nix-env would replace by a profile of its own. */
+        return resolved;
     }
 
     /* Return the store path of the latest stable Nix. */
