@@ -25,6 +25,21 @@ typedef boost::unordered_flat_map<
     std::equal_to<>>
     UncheckedRoots;
 
+/**
+ * Whether an error from reading the /proc entries of a process only means
+ * that they cannot be read. On HarmonyOS, those of a process that is
+ * starting or exiting can fail with EINVAL, and some with EPERM.
+ */
+static bool isProcAccessError(int err)
+{
+#ifdef __OHOS__
+    return err == EINVAL || err == EPERM;
+#else
+    (void) err;
+    return false;
+#endif
+}
+
 static void readProcLink(const std::filesystem::path & file, UncheckedRoots & roots)
 {
     std::filesystem::path buf;
@@ -32,7 +47,7 @@ static void readProcLink(const std::filesystem::path & file, UncheckedRoots & ro
         buf = std::filesystem::read_symlink(file);
     } catch (std::filesystem::filesystem_error & e) {
         if (e.code() == std::errc::no_such_file_or_directory || e.code() == std::errc::permission_denied
-            || e.code() == std::errc::no_such_process)
+            || e.code() == std::errc::no_such_process || isProcAccessError(e.code().value()))
             return;
         throw SystemError(e.code(), "reading symlink '%s'", PathFmt(file));
     }
@@ -78,7 +93,7 @@ Roots findRuntimeRootsUnchecked(const StoreDirConfig & config)
                     auto fdStr = fmt("/proc/%s/fd", ent->d_name);
                     auto fdDir = AutoCloseDir(opendir(fdStr.c_str()));
                     if (!fdDir) {
-                        if (errno == ENOENT || errno == EACCES)
+                        if (errno == ENOENT || errno == EACCES || isProcAccessError(errno))
                             continue;
                         throw SysError("opening %1%", fdStr);
                     }
@@ -88,7 +103,7 @@ Roots findRuntimeRootsUnchecked(const StoreDirConfig & config)
                             readProcLink(fmt("%s/%s", fdStr, fd_ent->d_name), unchecked);
                     }
                     if (errno) {
-                        if (errno == ESRCH)
+                        if (errno == ESRCH || isProcAccessError(errno))
                             continue;
                         throw SysError("iterating /proc/%1%/fd", ent->d_name);
                     }
@@ -110,7 +125,7 @@ Roots findRuntimeRootsUnchecked(const StoreDirConfig & config)
                          ++i)
                         unchecked[i->str()].emplace(envFile);
                 } catch (SystemError & e) {
-                    if (errno == ENOENT || errno == EACCES || errno == ESRCH)
+                    if (errno == ENOENT || errno == EACCES || errno == ESRCH || isProcAccessError(e.ec().value()))
                         continue;
                     throw;
                 }

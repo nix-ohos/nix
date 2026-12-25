@@ -5,6 +5,7 @@
 #include "nix/util/source-accessor.hh"
 #include "nix/util/file-system.hh"
 
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #ifdef __APPLE__
@@ -202,6 +203,17 @@ void LocalStore::optimisePath_(
                 printInfo("cannot link %s to '%s': %s", PathFmt(linkPath), PathFmt(path), e.code().message());
                 return;
             }
+
+#ifdef __OHOS__
+            else if (e.code() == std::errc::permission_denied) {
+                /* HarmonyOS does not allow hard links, so no file can be
+                   deduplicated. */
+                static std::atomic_flag warned;
+                if (!warned.test_and_set())
+                    warn("cannot optimise the store, since hard links are not allowed here");
+                return;
+            }
+#endif
 
             else
                 throw SystemError(e.code(), "creating hard link from %1% to %2%", PathFmt(linkPath), PathFmt(path));
