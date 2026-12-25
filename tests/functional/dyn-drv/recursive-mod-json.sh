@@ -2,7 +2,7 @@
 source common.sh
 
 # FIXME
-if [[ $(uname) != Linux ]]; then skipTest "Not running Linux"; fi
+if [[ $(uname) != Linux && $system != *-ohos ]]; then skipTest "Not running Linux"; fi
 
 export NIX_TESTS_CA_BY_DEFAULT=1
 

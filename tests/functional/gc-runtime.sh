@@ -3,7 +3,7 @@
 source common.sh
 
 case $system in
-    *linux*)
+    *linux* | *-ohos)
         ;;
     *)
         skipTest "Not running Linux";
