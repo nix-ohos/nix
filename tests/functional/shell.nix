@@ -74,6 +74,15 @@ let
         shellHook = abort "Ignore non-drv shellHook attr";
       };
 
+    # A build environment that sets the user, as the stdenv for HarmonyOS does.
+    shellDrvWithUser = mkDerivation {
+      name = "shellDrvWithUser";
+      builder = "/does/not/exist";
+      USER = "nixbld";
+      LOGNAME = "nixbld";
+      inherit stdenv;
+    };
+
     # https://github.com/NixOS/nix/issues/5431
     # See nix-shell.sh
     polo = mkDerivation {

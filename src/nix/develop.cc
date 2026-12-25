@@ -315,6 +315,9 @@ struct Common : InstallableCommand, MixProfile
     StringSet ignoreVars{
         "BASHOPTS",
         "HOME", // FIXME: don't ignore in pure mode?
+        // The stdenv for HarmonyOS sets these in builds, since the app's
+        // user has no passwd entry; the shell's own values are the right ones.
+        "LOGNAME",
         "NIX_BUILD_TOP",
         "NIX_ENFORCE_PURITY",
         "NIX_LOG_FD",
@@ -329,6 +332,7 @@ struct Common : InstallableCommand, MixProfile
         "TMPDIR",
         "TZ",
         "UID",
+        "USER",
     };
 
     std::vector<std::pair<std::string, std::filesystem::path>> redirects;

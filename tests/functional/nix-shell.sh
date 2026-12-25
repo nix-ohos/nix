@@ -213,6 +213,9 @@ chmod a+x "$TEST_ROOT"/issue-11892/shebangscript
 # shellcheck disable=SC2016
 nix develop -f "$shellDotNix" shellDrv -c bash -c '[[ -n $stdenv ]]'
 
+# `nix develop` keeps the shell's user, even if the build environment sets one.
+USER=alice LOGNAME=alice nix develop -f "$shellDotNix" shellDrvWithUser -c bash -c '[[ $USER == alice && $LOGNAME == alice ]]'
+
 # Ensure `nix develop -c` preserves stdin
 echo foo | nix develop -f "$shellDotNix" shellDrv -c cat | grepQuiet foo
 
