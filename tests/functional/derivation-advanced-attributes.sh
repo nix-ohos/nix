@@ -21,7 +21,8 @@ else
 fi
 
 for nixFile in derivation/*.nix; do
-    drvPath=$(env -u NIX_STORE nix-instantiate --store "$store" --pure-eval "${flags[@]}" --expr "$(< "$nixFile")")
+    # The expected derivations use the default store directory.
+    drvPath=$(env -u NIX_STORE NIX_STORE_DIR=/nix/store nix-instantiate --store "$store" --pure-eval "${flags[@]}" --expr "$(< "$nixFile")")
     testName=$(basename "$nixFile" .nix)
     got="${store}${drvPath}"
     expected="derivation/${drvDir}/${testName}.drv"

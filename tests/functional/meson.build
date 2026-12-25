@@ -26,6 +26,11 @@ nix_bin_dir = fs.parent(nix.full_path())
 
 subdir('nix-meson-build-support/default-system-cpu')
 
+# HarmonyOS reports itself as Linux to Meson, but is its own platform; as in
+# src/libstore/meson.build.
+cxx = meson.get_compiler('cpp')
+nix_system_os = cxx.get_define('__OHOS__') == '1' ? 'ohos' : host_machine.system()
+
 test_confdata = {
   'bindir' : nix_bin_dir,
   'coreutils' : fs.parent(coreutils.full_path()),
@@ -33,7 +38,7 @@ test_confdata = {
   'bash' : bash.full_path(),
   'sandbox_shell' : busybox.found() ? busybox.full_path() : '',
   'PACKAGE_VERSION' : meson.project_version(),
-  'system' : nix_system_cpu + '-' + host_machine.system(),
+  'system' : nix_system_cpu + '-' + nix_system_os,
 }
 
 # Just configures `common/vars-and-functions.sh.in`.
