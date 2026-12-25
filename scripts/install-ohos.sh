@@ -164,10 +164,18 @@ fi
 # shellcheck source=./nix-profile.sh.in
 . "$nix/etc/profile.d/nix.sh"
 
-if ! "$nix/bin/nix-env" --store local -i "$nix" "$cacert"; then
+profile=${NIX_STATE_HOME:-${XDG_STATE_HOME:-$HOME/.local/state}/nix}/profile
+if [ -e "$profile/manifest.json" ]; then
+    # The profile is managed by `nix profile`, which `nix-env` refuses to
+    # change, so replace the Nix and the certificate bundle there with these.
+    "$nix/bin/nix" --store local --extra-experimental-features nix-command profile remove nix nss-cacert &&
+        "$nix/bin/nix" --store local --extra-experimental-features nix-command profile add "$nix" "$cacert"
+else
+    "$nix/bin/nix-env" --store local -i "$nix" "$cacert"
+fi || {
     echo "$0: unable to install Nix and the certificate bundle into your default profile" >&2
     exit 1
-fi
+}
 
 # The shell setup: Nix's own profile script, then what HarmonyOS needs.
 profileScript="$dest/etc/profile.d/nix-ohos.sh"
