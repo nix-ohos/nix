@@ -139,6 +139,11 @@ let
             !(stdenv.hostPlatform.isWindows || stdenv.hostPlatform.isCygwin)
             # build failure
             && !stdenv.hostPlatform.isStatic
+            # HarmonyOS emulates thread-local storage. With LTO, the control
+            # variables come into being only after symbol resolution, so an
+            # executable keeps its own copy of an inline thread_local that the
+            # libraries share (Boost's reentrancy check then aborts).
+            && !stdenv.hostPlatform.isOHOS
             # LTO breaks exception handling on x86-64-darwin.
             && stdenv.system != "x86_64-darwin"
           )
