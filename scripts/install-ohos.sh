@@ -135,6 +135,27 @@ if ! [ -e "$conf" ]; then
     } > "$conf"
 fi
 
+# Nixpkgs and Home Manager support HarmonyOS only in these forks, so point
+# `nixpkgs` and `home-manager` in flake references at them.
+registry="$dest/etc/nix/registry.json"
+if ! [ -e "$registry" ]; then
+    cat > "$registry" << EOF
+{
+  "version": 2,
+  "flakes": [
+    {
+      "from": { "type": "indirect", "id": "nixpkgs" },
+      "to": { "type": "github", "owner": "nix-ohos", "repo": "nixpkgs", "ref": "ohos-26.11" }
+    },
+    {
+      "from": { "type": "indirect", "id": "home-manager" },
+      "to": { "type": "github", "owner": "nix-ohos", "repo": "home-manager", "ref": "ohos-26.11" }
+    }
+  ]
+}
+EOF
+fi
+
 if ! "$nix/bin/nix-store" --store local --load-db < "$self/.reginfo"; then
     echo "$0: unable to register valid paths" >&2
     exit 1
