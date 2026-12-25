@@ -136,6 +136,14 @@ static void initLibGit2()
     std::call_once(initialized, []() {
         if (git_libgit2_init() < 0)
             throw GitError("initialising libgit2");
+#ifdef __OHOS__
+        /* On HarmonyOS, files in the user's storage, which holds the home
+           directory, appear to be owned by the storage's user and never by
+           the app running Nix, so libgit2 would refuse every repository
+           there, Nix's own caches included. */
+        if (git_libgit2_opts(GIT_OPT_SET_OWNER_VALIDATION, 0) < 0)
+            throw GitError("disabling the repository ownership check of libgit2");
+#endif
     });
 }
 
