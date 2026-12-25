@@ -206,11 +206,11 @@ void LocalStore::optimisePath_(
 
 #ifdef __OHOS__
             else if (e.code() == std::errc::permission_denied) {
-                /* HarmonyOS does not allow hard links, so no file can be
-                   deduplicated. */
+                /* HarmonyOS allows hard links to symbolic links, but not
+                   to files, so only symbolic links can be deduplicated. */
                 static std::atomic_flag warned;
                 if (!warned.test_and_set())
-                    warn("cannot optimise the store, since hard links are not allowed here");
+                    warn("only symbolic links can be deduplicated, since hard links to files are not allowed here");
                 return;
             }
 #endif
