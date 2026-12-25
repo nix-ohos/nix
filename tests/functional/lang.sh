@@ -97,6 +97,12 @@ done
 for i in lang/eval-fail-*.nix; do
     echo "evaluating $i (should fail)";
     i=$(basename "$i" .nix)
+    # The main thread's stack on HarmonyOS has a fixed size of 8 MiB, which is
+    # too small to reach the default max-call-depth.
+    if [[ $system == *-ohos && $i == *-stack-overflow ]]; then
+        echo "skipping $i on HarmonyOS"
+        continue
+    fi
     flags="$(
         if [[ -e "lang/$i.flags" ]]; then
             sed -e 's/#.*//' < "lang/$i.flags"
