@@ -21,6 +21,7 @@ defaultTrustedPublicKey=nix-ohos-1:jvXgNAPLiho8vDZ5Lrg2LsZ/bBD3hb5v1T+oFYMmG5I=
 substituters=
 trustedPublicKeys=
 modifyProfile=1
+channelAdd=1
 
 while [ $# -gt 0 ]; do
     case $1 in
@@ -38,14 +39,18 @@ while [ $# -gt 0 ]; do
             shift;;
         --no-modify-profile)
             modifyProfile=;;
+        --no-channel-add)
+            channelAdd=;;
         *)
             {
                 echo "install [--substituter URL]... [--trusted-public-key KEY]... [--no-modify-profile]"
+                echo "        [--no-channel-add]"
                 echo ""
                 echo " --substituter URL:        a binary cache to download packages from,"
                 echo "                           instead of $defaultSubstituter"
                 echo " --trusted-public-key KEY: a key whose signatures on cached paths are trusted"
                 echo " --no-modify-profile:      don't make the shell load Nix"
+                echo " --no-channel-add:         don't subscribe to the nixpkgs channel"
             } >&2
             exit 1;;
     esac
@@ -176,6 +181,19 @@ fi || {
     echo "$0: unable to install Nix and the certificate bundle into your default profile" >&2
     exit 1
 }
+
+# Subscribe the user to the Nixpkgs channel and fetch it, as the other
+# installers do, for `<nixpkgs>` and `nix-env -iA nixpkgs.hello`. The fork
+# has no channel of its own; a tarball of its branch serves as one.
+if [ -n "$channelAdd" ]; then
+    if ! "$nix/bin/nix-channel" --list | grep -q "^nixpkgs "; then
+        "$nix/bin/nix-channel" --add https://github.com/nix-ohos/nixpkgs/archive/ohos-26.11.tar.gz nixpkgs
+    fi
+    if ! "$nix/bin/nix-channel" --update nixpkgs; then
+        echo "Fetching the nixpkgs channel failed. (Are you offline?)"
+        echo "To try again later, run \"nix-channel --update nixpkgs\"."
+    fi
+fi
 
 # The shell setup: Nix's own profile script, then what HarmonyOS needs.
 profileScript="$dest/etc/profile.d/nix-ohos.sh"
