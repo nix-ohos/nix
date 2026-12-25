@@ -28,8 +28,12 @@ subdir('nix-meson-build-support/default-system-cpu')
 
 # HarmonyOS reports itself as Linux to Meson, but is its own platform; as in
 # src/libstore/meson.build.
-cxx = meson.get_compiler('cpp')
-nix_system_os = cxx.get_define('__OHOS__') == '1' ? 'ohos' : host_machine.system()
+nix_system_os = host_machine.system()
+if add_languages('cpp', native : false, required : false)
+  if meson.get_compiler('cpp').get_define('__OHOS__') == '1'
+    nix_system_os = 'ohos'
+  endif
+endif
 
 test_confdata = {
   'bindir' : nix_bin_dir,
