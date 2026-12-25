@@ -161,14 +161,24 @@ done
 EOF
 
 added=
+skipped=
 if [ -n "$modifyProfile" ]; then
     line="if [ -e '$profileScript' ]; then . '$profileScript'; fi # added by Nix installer"
     for i in .zshrc .bashrc .profile; do
         fn="$HOME/$i"
-        if ! grep -q "$profileScript" "$fn" 2> /dev/null; then
-            echo "modifying $fn..." >&2
-            printf '\n%s\n' "$line" >> "$fn"
+        if grep -q "$profileScript" "$fn" 2> /dev/null; then
+            added=1
+            continue
         fi
+        # Leave alone what cannot be written, such as a link into a Home
+        # Manager generation, as the other installers do.
+        if { [ -e "$fn" ] || [ -L "$fn" ]; } && ! [ -w "$fn" ]; then
+            echo "not modifying $fn, which cannot be written" >&2
+            skipped=1
+            continue
+        fi
+        echo "modifying $fn..." >&2
+        printf '\n%s\n' "$line" >> "$fn"
         added=1
     done
 fi
@@ -182,6 +192,6 @@ are set, either open a new HiShell tab or type
 
 in your shell.
 EOF
-if [ -z "$added" ]; then
+if [ -z "$added" ] || [ -n "$skipped" ]; then
     echo "Add the line above to your shell's startup file to load Nix there." >&2
 fi
