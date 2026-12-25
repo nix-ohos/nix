@@ -123,6 +123,9 @@ if ! [ -e "$conf" ]; then
         echo "# The system filters the system calls a build sandbox needs."
         echo "sandbox = false"
         echo "use-xdg-base-directories = true"
+        # HarmonyOS has no CA bundle of its own; use the one installed into the
+        # profile below, also where the shell setup is not loaded.
+        echo "ssl-cert-file = ${XDG_STATE_HOME:-$HOME/.local/state}/nix/profile/etc/ssl/certs/ca-bundle.crt"
         if [ -n "$substituters" ]; then
             echo "substituters =$substituters"
         fi
