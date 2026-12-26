@@ -75,10 +75,51 @@ namespace nix {
 
 #ifdef OHOS_SIGN_TOOL
 /**
+ * Whether `fd` is a little-endian ELF64 executable or shared object for
+ * AArch64 with a `.codesign` section, i.e. one that was signed when it was
+ * built.
+ */
+static bool isSignedElf(Descriptor fd)
+{
+    auto readAt = [&](uint64_t offset, unsigned char * buf, size_t size) {
+        return ::pread(fd, buf, size, offset) == (ssize_t) size;
+    };
+    auto u16 = [](const unsigned char * p) { return uint64_t(p[0]) | uint64_t(p[1]) << 8; };
+    auto u32 = [&](const unsigned char * p) { return u16(p) | u16(p + 2) << 16; };
+    auto u64 = [&](const unsigned char * p) { return u32(p) | u32(p + 4) << 32; };
+
+    unsigned char eh[64];
+    if (!readAt(0, eh, sizeof eh) || memcmp(eh, "\177ELF\2\1", 6) != 0)
+        return false;
+    /* Executables (2) and shared objects (3) for AArch64 (183). */
+    auto type = u16(eh + 16), machine = u16(eh + 18);
+    if ((type != 2 && type != 3) || machine != 183)
+        return false;
+
+    auto shoff = u64(eh + 0x28), shentsize = u16(eh + 0x3a), shnum = u16(eh + 0x3c), shstrndx = u16(eh + 0x3e);
+    unsigned char sh[64];
+    if (shentsize < sizeof sh || shstrndx >= shnum || !readAt(shoff + shstrndx * shentsize, sh, sizeof sh))
+        return false;
+    auto namesOffset = u64(sh + 0x18), namesSize = u64(sh + 0x20);
+    static const char codesign[] = ".codesign";
+    for (uint64_t i = 0; i < shnum; ++i) {
+        if (!readAt(shoff + i * shentsize, sh, sizeof sh))
+            return false;
+        auto name = u32(sh);
+        unsigned char buf[sizeof codesign];
+        if (name + sizeof buf <= namesSize && readAt(namesOffset + name, buf, sizeof buf)
+            && memcmp(buf, codesign, sizeof buf) == 0)
+            return true;
+    }
+    return false;
+}
+
+/**
  * HarmonyOS only runs ELF executables and shared objects whose code signature
  * matches their contents, so the ones that hash rewriting changed must be
- * signed again. Signing is deterministic: a file that rewriting did not change
- * gets the signature it already has.
+ * signed again. Only files that were signed when they were built are signed
+ * again (not, say, separate debug info). Signing is deterministic: a file that
+ * rewriting did not change gets the signature it already has.
  */
 static void resignElfFiles(const std::filesystem::path & path)
 {
@@ -91,18 +132,11 @@ static void resignElfFiles(const std::filesystem::path & path)
     if (!std::filesystem::is_regular_file(status))
         return;
 
-    /* Executables (2) and shared objects (3) for AArch64 (183). */
-    unsigned char header[20];
     {
         AutoCloseFD fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-        if (!fd || ::read(fd.get(), header, sizeof header) != sizeof header)
+        if (!fd || !isSignedElf(fd.get()))
             return;
     }
-    if (memcmp(header, "\177ELF", 4) != 0 || header[5] != 1)
-        return;
-    unsigned type = header[16] | header[17] << 8, machine = header[18] | header[19] << 8;
-    if ((type != 2 && type != 3) || machine != 183)
-        return;
 
     auto signedPath = path;
     signedPath += ".ohos-sign";
