@@ -21,6 +21,13 @@ option(
 )
 
 option(
+  'ohos-sign-tool',
+  type : 'string',
+  value : '',
+  description : 'path to binary-sign-tool, to sign ELF files again after rewriting hashes in them (HarmonyOS)',
+)
+
+option(
   'store-dir',
   type : 'string',
   value : '/nix/store',

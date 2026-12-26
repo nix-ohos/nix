@@ -73,6 +73,55 @@
 
 namespace nix {
 
+#ifdef OHOS_SIGN_TOOL
+/**
+ * HarmonyOS only runs ELF executables and shared objects whose code signature
+ * matches their contents, so the ones that hash rewriting changed must be
+ * signed again. Signing is deterministic: a file that rewriting did not change
+ * gets the signature it already has.
+ */
+static void resignElfFiles(const std::filesystem::path & path)
+{
+    auto status = std::filesystem::symlink_status(path);
+    if (std::filesystem::is_directory(status)) {
+        for (auto & entry : std::filesystem::directory_iterator(path))
+            resignElfFiles(entry.path());
+        return;
+    }
+    if (!std::filesystem::is_regular_file(status))
+        return;
+
+    /* Executables (2) and shared objects (3) for AArch64 (183). */
+    unsigned char header[20];
+    {
+        AutoCloseFD fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+        if (!fd || ::read(fd.get(), header, sizeof header) != sizeof header)
+            return;
+    }
+    if (memcmp(header, "\177ELF", 4) != 0 || header[5] != 1)
+        return;
+    unsigned type = header[16] | header[17] << 8, machine = header[18] | header[19] << 8;
+    if ((type != 2 && type != 3) || machine != 183)
+        return;
+
+    auto signedPath = path;
+    signedPath += ".ohos-sign";
+    auto [exitStatus, output] = runProgram(
+        RunOptions{
+            .program = OHOS_SIGN_TOOL,
+            .lookupPath = false,
+            .args = {"sign", "-inFile", path.string(), "-outFile", signedPath.string(), "-selfSign", "1"},
+            .mergeStderrToStdout = true,
+        });
+    if (!statusOk(exitStatus) || output.find("success") == std::string::npos) {
+        deletePath(signedPath);
+        throw Error("could not sign %s again after rewriting hashes in it: %s", PathFmt(path), chomp(output));
+    }
+    std::filesystem::permissions(signedPath, status.permissions());
+    std::filesystem::rename(signedPath, path);
+}
+#endif
+
 class NotDeterministic final : public CloneableError<NotDeterministic, BuildError>
 {
     void anchor() override;
@@ -1296,6 +1345,9 @@ SingleDrvOutputs DerivationBuilderImpl::registerOutputs()
                 AutoDelete delRewriteTempDir(rewriteTempDir);
                 std::filesystem::path tmpPath = rewriteTempDir / "x";
                 restorePath(tmpPath, *source);
+#ifdef OHOS_SIGN_TOOL
+                resignElfFiles(tmpPath);
+#endif
                 deletePath(actualPath);
                 movePath(tmpPath, actualPath);
 

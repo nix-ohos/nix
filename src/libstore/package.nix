@@ -108,12 +108,14 @@ mkMesonLibrary (finalAttrs: {
     (lib.mesonOption "sandbox-shell" sandboxShell)
   ]
   # On HarmonyOS, Nix lives in the terminal app's private storage, the same
-  # path on every device.
+  # path on every device, and signs ELF files again after rewriting hashes in
+  # them, since the system only runs files whose signature matches.
   ++ lib.optionals isOHOS [
     (lib.mesonOption "store-dir" "${ohos.nixPrefix}/store")
     (lib.mesonOption "localstatedir" "${ohos.nixPrefix}/var")
     (lib.mesonOption "log-dir" "${ohos.nixPrefix}/var/log/nix")
     (lib.mesonOption "sysconfdir" "${ohos.nixPrefix}/etc")
+    (lib.mesonOption "ohos-sign-tool" "${ohos.binary-sign-tool}/bin/binary-sign-tool")
   ];
 
   meta = {

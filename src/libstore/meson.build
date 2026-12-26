@@ -196,6 +196,10 @@ configdata_priv.set(
   get_option('embedded-sandbox-shell').to_int(),
 )
 
+if get_option('ohos-sign-tool') != ''
+  configdata_priv.set_quoted('OHOS_SIGN_TOOL', get_option('ohos-sign-tool'))
+endif
+
 if get_option('embedded-sandbox-shell')
   configdata_priv.set_quoted('SANDBOX_SHELL', '__embedded_sandbox_shell__')
 elif busybox.found()
