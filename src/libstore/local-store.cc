@@ -86,7 +86,15 @@ std::filesystem::path LocalBuildStoreConfig::getBuildDir() const
     auto & bd = getLocalSettings().buildDir.get();
     return bd.has_value()               ? *bd
            : buildDir.get().has_value() ? *buildDir.get()
+#ifdef __OHOS__
+                                        /* The state directory lies deep in the app's data
+                                           directory, and Unix socket paths, which tests
+                                           create in their build directory, are limited to
+                                           108 bytes. */
+                                        : AbsolutePath{stateDir.get() / "b"};
+#else
                                         : AbsolutePath{stateDir.get() / "builds"};
+#endif
 }
 
 ref<Store> LocalStore::Config::openStore() const
