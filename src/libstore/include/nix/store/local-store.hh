@@ -48,7 +48,7 @@ private:
         R"(
             The directory on the host, in which derivations' temporary build directories are created.
 
-            If not set, Nix will use the `builds` subdirectory of its configured state directory (the `b` subdirectory on HarmonyOS, where the state directory is long).
+            If not set, Nix will use the `builds` subdirectory of its configured state directory (on HarmonyOS, where the state directory is long, the `b` directory next to the `var` directory that contains it).
 
             Note that builds are often performed by the Nix daemon, so its `build-dir` applies.
 
